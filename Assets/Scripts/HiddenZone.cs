@@ -3,6 +3,7 @@ using UnityEngine;
 public class HiddenZone : MonoBehaviour
 {
     public string zoneMessage = "You found the Broken Statue...";
+    public string exitMessage = "You left the statue.";
 
     void OnTriggerEnter(Collider other)
     {
@@ -16,7 +17,7 @@ public class HiddenZone : MonoBehaviour
     {
         if (other.CompareTag("Player"))
         {
-            Debug.Log("You left the statue.");
+            Debug.Log(exitMessage);
         }
     }
 }
