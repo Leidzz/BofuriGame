@@ -21,6 +21,9 @@ public class PlayerMovement : MonoBehaviour
     [Header("References")]
     public Transform cameraTransform;
 
+    [Header("Animation")]
+    public Animator animator;
+
     private CharacterController controller;
     private Vector3 velocity;
 
@@ -34,6 +37,9 @@ public class PlayerMovement : MonoBehaviour
 
         if (cameraTransform == null && Camera.main != null)
             cameraTransform = Camera.main.transform;
+
+        if (animator == null)
+            animator = GetComponentInChildren<Animator>();
     }
 
     void Update()
@@ -105,7 +111,14 @@ public class PlayerMovement : MonoBehaviour
 
         velocity.y += gravity * Time.deltaTime;
 
-        // 7. ONE MOVE
+        // 7. ANIMATION: tell the Animator what's happening
+        if (animator != null)
+        {
+            animator.SetFloat("Speed", horizontal.magnitude, 0.1f, Time.deltaTime);
+            animator.SetBool("IsGrounded", grounded);
+        }
+
+        // 8. ONE MOVE
         Vector3 move = horizontal;
         move.y = velocity.y;
         controller.Move(move * Time.deltaTime);
