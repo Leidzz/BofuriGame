@@ -4,20 +4,34 @@ using UnityEngine.InputSystem;
 [RequireComponent(typeof(CharacterController))]
 public class PlayerMovement : MonoBehaviour
 {
+    [Header("Movement")]
     public float speed = 5f;
+    public float sprintMultiplier = 1.8f;
     public float rotationSpeed = 10f;
+
+    [Header("Jump")]
     public float jumpHeight = 1.5f;
     public float gravity = -20f;
-    public Transform cameraTransform;   // NEW: which camera defines "forward"
+
+    [Header("Dash")]
+    public float dashSpeed = 15f;
+    public float dashDuration = 0.2f;
+    public float dashCooldown = 1f;
+
+    [Header("References")]
+    public Transform cameraTransform;
 
     private CharacterController controller;
     private Vector3 velocity;
+
+    private float dashTimer = 0f;      // time left in the current dash
+    private float cooldownTimer = 0f;  // time until the next dash is allowed
+    private Vector3 dashDirection;
 
     void Start()
     {
         controller = GetComponent<CharacterController>();
 
-        // NEW: if no camera assigned, use the Main Camera automatically
         if (cameraTransform == null && Camera.main != null)
             cameraTransform = Camera.main.transform;
     }
@@ -30,17 +44,17 @@ public class PlayerMovement : MonoBehaviour
         // 0. CHECK GROUND FIRST
         bool grounded = controller.isGrounded;
 
-        // 1. INPUT (raw keys: x = left/right, z = forward/back)
+        // 1. INPUT
         Vector3 input = Vector3.zero;
         if (Keyboard.current.wKey.isPressed) input.z += 1;
         if (Keyboard.current.sKey.isPressed) input.z -= 1;
         if (Keyboard.current.aKey.isPressed) input.x -= 1;
         if (Keyboard.current.dKey.isPressed) input.x += 1;
 
-        // 2. NEW: CONVERT INPUT TO CAMERA-RELATIVE DIRECTION
+        // 2. CAMERA-RELATIVE DIRECTION
         Vector3 camForward = cameraTransform.forward;
         Vector3 camRight = cameraTransform.right;
-        camForward.y = 0f;               // flatten: ignore camera tilt
+        camForward.y = 0f;
         camRight.y = 0f;
         camForward.Normalize();
         camRight.Normalize();
@@ -54,7 +68,35 @@ public class PlayerMovement : MonoBehaviour
             transform.rotation = Quaternion.Slerp(transform.rotation, targetRotation, rotationSpeed * Time.deltaTime);
         }
 
-        // 4. GRAVITY + JUMP
+        // 4. SPRINT (NEW)
+        float currentSpeed = speed;
+        if (Keyboard.current.leftShiftKey.isPressed)
+            currentSpeed *= sprintMultiplier;
+
+        // 5. DASH (NEW)
+        if (cooldownTimer > 0f)
+            cooldownTimer -= Time.deltaTime;
+
+        if (Keyboard.current.leftCtrlKey.wasPressedThisFrame && cooldownTimer <= 0f)
+        {
+            // dash where you're moving, or forward if standing still
+            dashDirection = (direction != Vector3.zero) ? direction : transform.forward;
+            dashTimer = dashDuration;
+            cooldownTimer = dashCooldown;
+        }
+
+        Vector3 horizontal;
+        if (dashTimer > 0f)
+        {
+            dashTimer -= Time.deltaTime;
+            horizontal = dashDirection * dashSpeed;
+        }
+        else
+        {
+            horizontal = direction * currentSpeed;
+        }
+
+        // 6. GRAVITY + JUMP
         if (grounded && velocity.y < 0)
             velocity.y = -2f;
 
@@ -63,8 +105,8 @@ public class PlayerMovement : MonoBehaviour
 
         velocity.y += gravity * Time.deltaTime;
 
-        // 5. ONE MOVE
-        Vector3 move = direction * speed;
+        // 7. ONE MOVE
+        Vector3 move = horizontal;
         move.y = velocity.y;
         controller.Move(move * Time.deltaTime);
     }
